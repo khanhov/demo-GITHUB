@@ -236,6 +236,18 @@ video {
   font-size: 0.8rem;
 }
 
+.mode-select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 /* Voice Visualizer */
 .voice-visualizer {
   display: flex;

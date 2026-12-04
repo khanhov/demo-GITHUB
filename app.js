@@ -29,6 +29,7 @@ const el = {
   btnStopScreen: document.getElementById('btnStopScreen'),
   btnSnapTranslate: document.getElementById('btnSnapTranslate'),
   chkAutoScan: document.getElementById('chkAutoScan'),
+  selectComicMode: document.getElementById('selectComicMode'),
   btnToggleVoice: document.getElementById('btnToggleVoice'),
   micCircle: document.getElementById('micCircle'),
   voiceStatus: document.getElementById('voiceStatus'),
@@ -227,19 +228,27 @@ async function runTesseractOCR(canvas) {
 }
 
 async function translateImageWithGemini(base64Image) {
+  const mode = el.selectComicMode ? el.selectComicMode.value : 'dialogue';
+  const promptText =
+    mode === 'first_person'
+      ? `Bạn là AI kể chuyện từ ảnh truyện tranh (manga/webtoon/manhwa).
+Nhiệm vụ:
+1. Đọc toàn bộ lời thoại trong bóng thoại (speech bubbles) và bóng suy nghĩ (thought bubbles) theo đúng thứ tự từ trên xuống dưới. BỎ QUA hoàn toàn chữ hiệu ứng âm thanh (SFX như THUMP, STEP, BAM...), logo, watermark, giao diện.
+2. Tóm tắt và kể lại diễn biến + nội dung các lời thoại đó bằng Tiếng Việt theo NGÔI THỨ NHẤT ("tôi", "mình") thật tự nhiên, mạch lạc, có cảm xúc.
+3. Trả về JSON dạng {"en": "tóm tắt lời thoại gốc", "vi": "đoạn kể ngôi thứ nhất bằng tiếng Việt"}. Nếu không có lời thoại, trả về {"en": "", "vi": ""}.`
+      : `Bạn là biên dịch viên truyện tranh (manga/webtoon/manhwa) chuyên nghiệp từ Tiếng Anh sang Tiếng Việt.
+Nhiệm vụ:
+1. CHỈ nhận dạng lời thoại nhân vật trong bóng thoại (speech bubbles), bóng suy nghĩ (thought bubbles) và khung dẫn chuyện theo đúng thứ tự từ trên xuống dưới.
+2. BỎ QUA hoàn toàn: hiệu ứng âm thanh (SFX như THUMP, STEP, BAM...), logo, watermark, số trang, giao diện máy tính/điện thoại.
+3. Dịch từng câu sang Tiếng Việt thật tự nhiên, đúng sắc thái nhân vật. Ngăn cách mỗi câu thoại bằng dấu xuống dòng và dấu chấm ngắt nghỉ (ví dụ: "Câu 1.\nCâu 2.") để giọng đọc tự động ngắt nghỉ rõ ràng khi hết mỗi thoại.
+4. Trả về JSON dạng {"en": "các câu thoại gốc", "vi": "các câu dịch tiếng Việt"}. Nếu không có lời thoại, trả về {"en": "", "vi": ""}.`;
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.settings.apiKey}`;
   const body = {
     contents: [
       {
         parts: [
-          {
-            text: `Bạn là biên dịch viên truyện tranh (manga/comic/manhwa) chuyên nghiệp từ Tiếng Anh sang Tiếng Việt.
-Nhiệm vụ:
-1. CHỈ nhận dạng lời thoại của các nhân vật trong bóng thoại (speech bubbles), bóng suy nghĩ và khung dẫn chuyện (narration boxes).
-2. BỎ QUA hoàn toàn: giao diện điện thoại, thanh trạng thái, logo, watermark, số trang, tên web, quảng cáo hoặc chữ nền không phải lời thoại.
-3. Dịch sang Tiếng Việt thật tự nhiên, có hồn, đúng ngữ cảnh và sắc thái cảm xúc của nhân vật (không dịch word-by-word khô khan). Giữ đúng thứ tự đọc.
-4. Trả về JSON dạng {"en": "lời thoại gốc", "vi": "bản dịch tiếng Việt"}. Nếu khung hình không có lời thoại nhân vật, trả về {"en": "", "vi": ""}.`,
-          },
+          { text: promptText },
           {
             inline_data: { mime_type: 'image/jpeg', data: base64Image },
           },
@@ -260,10 +269,13 @@ Nhiệm vụ:
 }
 
 async function translateTextFree(text) {
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 450))}&langpair=en|vi`;
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text.slice(0, 1000))}`;
   const res = await fetch(url);
   const data = await res.json();
-  return data?.responseData?.translatedText || text;
+  if (Array.isArray(data?.[0])) {
+    return data[0].map((item) => item[0]).join('');
+  }
+  return text;
 }
 
 async function translateText(text) {
