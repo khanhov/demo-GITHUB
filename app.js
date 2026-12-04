@@ -3,6 +3,7 @@ const state = {
   stream: null,
   autoScanTimer: null,
   isScanning: false,
+  isSpeaking: false,
   lastSourceText: '',
   lastTranslatedText: '',
   isListening: false,
@@ -175,7 +176,7 @@ function toggleAutoScan() {
 function startAutoScan() {
   if (state.autoScanTimer) clearInterval(state.autoScanTimer);
   state.autoScanTimer = setInterval(() => {
-    if (state.stream && !state.isScanning) {
+    if (state.stream && !state.isScanning && !state.isSpeaking) {
       captureAndTranslate();
     }
   }, state.settings.intervalSec * 1000);
@@ -213,6 +214,8 @@ async function captureAndTranslate() {
     }
   } catch (err) {
     console.error('Lỗi quét & dịch:', err);
+    el.sourceText.textContent = 'Lỗi kết nối / API';
+    el.translatedText.textContent = '⚠️ ' + (err.message || 'Không thể dịch khung hình này.');
   } finally {
     state.isScanning = false;
     el.scanIndicator.classList.add('hidden');
@@ -232,16 +235,16 @@ async function translateImageWithGemini(base64Image) {
   const promptText =
     mode === 'first_person'
       ? `Bạn là AI kể chuyện từ ảnh truyện tranh (manga/webtoon/manhwa).
-Nhiệm vụ:
-1. Đọc toàn bộ lời thoại trong bóng thoại (speech bubbles) và bóng suy nghĩ (thought bubbles) theo đúng thứ tự từ trên xuống dưới. BỎ QUA hoàn toàn chữ hiệu ứng âm thanh (SFX như THUMP, STEP, BAM...), logo, watermark, giao diện.
-2. Tóm tắt và kể lại diễn biến + nội dung các lời thoại đó bằng Tiếng Việt theo NGÔI THỨ NHẤT ("tôi", "mình") thật tự nhiên, mạch lạc, có cảm xúc.
-3. Trả về JSON dạng {"en": "tóm tắt lời thoại gốc", "vi": "đoạn kể ngôi thứ nhất bằng tiếng Việt"}. Nếu không có lời thoại, trả về {"en": "", "vi": ""}.`
+Quy tắc BẮT BUỘC:
+1. CHỈ đọc chữ nằm BÊN TRONG bóng thoại (speech bubbles) và bóng suy nghĩ (thought bubbles). TUYỆT ĐỐI BỎ QUA mọi chữ nằm bên ngoài bóng thoại (hiệu ứng âm thanh SFX, chữ nền, giao diện, thanh địa chỉ, logo, watermark).
+2. Tóm tắt và kể lại nội dung các lời thoại đó bằng Tiếng Việt theo NGÔI THỨ NHẤT ("tôi") thật tự nhiên, mượt mà, dễ nghe như đang kể chuyện. Không dùng ký tự đặc biệt hay ngoặc đơn.
+3. Trả về JSON dạng {"en": "lời thoại gốc", "vi": "đoạn kể tiếng Việt"}. Nếu không có bóng thoại nào, trả về {"en": "", "vi": ""}.`
       : `Bạn là biên dịch viên truyện tranh (manga/webtoon/manhwa) chuyên nghiệp từ Tiếng Anh sang Tiếng Việt.
-Nhiệm vụ:
-1. CHỈ nhận dạng lời thoại nhân vật trong bóng thoại (speech bubbles), bóng suy nghĩ (thought bubbles) và khung dẫn chuyện theo đúng thứ tự từ trên xuống dưới.
-2. BỎ QUA hoàn toàn: hiệu ứng âm thanh (SFX như THUMP, STEP, BAM...), logo, watermark, số trang, giao diện máy tính/điện thoại.
-3. Dịch từng câu sang Tiếng Việt thật tự nhiên, đúng sắc thái nhân vật. Ngăn cách mỗi câu thoại bằng dấu xuống dòng và dấu chấm ngắt nghỉ (ví dụ: "Câu 1.\nCâu 2.") để giọng đọc tự động ngắt nghỉ rõ ràng khi hết mỗi thoại.
-4. Trả về JSON dạng {"en": "các câu thoại gốc", "vi": "các câu dịch tiếng Việt"}. Nếu không có lời thoại, trả về {"en": "", "vi": ""}.`;
+Quy tắc BẮT BUỘC:
+1. CHỈ đọc chữ nằm BÊN TRONG bóng thoại (speech bubbles) và bóng suy nghĩ (thought bubbles) theo thứ tự từ trên xuống dưới.
+2. TUYỆT ĐỐI BỎ QUA mọi chữ nằm bên ngoài bóng thoại: hiệu ứng âm thanh (SFX như THUMP, STEP, BAM...), chữ nền, tiêu đề web, thanh trạng thái, logo, watermark.
+3. Dịch sang Tiếng Việt thật tự nhiên, chuẩn ngữ cảnh, dễ nghe khi đọc thành tiếng. Không thêm tên nhân vật, không thêm ngoặc đơn/ký tự lạ. Mỗi câu thoại kết thúc bằng dấu chấm và xuống dòng để ngắt nghỉ rõ ràng.
+4. Trả về JSON dạng {"en": "lời thoại gốc", "vi": "bản dịch tiếng Việt"}. Nếu không có bóng thoại nào, trả về {"en": "", "vi": ""}.`;
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.settings.apiKey}`;
   const body = {
@@ -264,8 +267,13 @@ Nhiệm vụ:
     body: JSON.stringify(body),
   });
   const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Lỗi Gemini API (${res.status})`);
+  }
   const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  return raw ? JSON.parse(raw) : null;
+  if (!raw) return null;
+  const cleanedJson = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+  return JSON.parse(cleanedJson);
 }
 
 async function translateTextFree(text) {
@@ -373,6 +381,17 @@ function speakVietnamese(text) {
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'vi-VN';
   utter.rate = state.settings.speechRate;
+
+  // Chọn giọng Tiếng Việt tự nhiên nhất có sẵn trên thiết bị
+  const voices = window.speechSynthesis.getVoices();
+  const viVoice =
+    voices.find((v) => v.lang.startsWith('vi') && /google|natural|hoaimy|namminh/i.test(v.name)) ||
+    voices.find((v) => v.lang.startsWith('vi'));
+  if (viVoice) utter.voice = viVoice;
+
+  state.isSpeaking = true;
+  utter.onend = () => { state.isSpeaking = false; };
+  utter.onerror = () => { state.isSpeaking = false; };
   window.speechSynthesis.speak(utter);
 }
 
