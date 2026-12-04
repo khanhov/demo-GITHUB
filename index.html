@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Dịch Màn Hình & Giọng Nói (EN → VI)</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Tesseract.js CDN cho OCR tiếng Anh trên trình duyệt -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="badge">EN → VI</span>
+        <h1>Dịch Trực Tiếp</h1>
+      </div>
+      <button id="btnSettings" class="icon-btn" title="Cài đặt" aria-label="Cài đặt">⚙️</button>
+    </header>
+
+    <!-- Chế độ hoạt động -->
+    <div class="mode-tabs">
+      <button class="tab-btn active" data-mode="screen">📱 Chia sẻ màn hình</button>
+      <button class="tab-btn" data-mode="voice">🎙️ Giọng nói trực tiếp</button>
+    </div>
+
+    <!-- Khu vực xem trước màn hình / camera -->
+    <section id="screenSection" class="card preview-card">
+      <div class="video-wrapper">
+        <video id="previewVideo" autoplay playsinline muted></video>
+        <canvas id="captureCanvas" hidden></canvas>
+        <div id="videoPlaceholder" class="placeholder">
+          <div class="placeholder-icon">📲</div>
+          <p>Nhấn <strong>Bắt đầu chia sẻ màn hình</strong> để dịch nội dung tiếng Anh trên điện thoại</p>
+          <small>Hỗ trợ chia sẻ màn hình hoặc dùng Camera sau</small>
+        </div>
+        <div id="scanIndicator" class="scan-indicator hidden">
+          <span class="pulse-dot"></span> Đang quét &amp; dịch...
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <button id="btnShareScreen" class="btn btn-primary">
+          📺 Bắt đầu chia sẻ màn hình
+        </button>
+        <button id="btnCamera" class="btn btn-secondary" title="Dùng Camera nếu trình duyệt không hỗ trợ chia sẻ màn hình">
+          📷 Camera
+        </button>
+        <button id="btnStopScreen" class="btn btn-danger hidden">
+          ⏹️ Dừng
+        </button>
+      </div>
+
+      <div class="controls-row sub-controls">
+        <button id="btnSnapTranslate" class="btn btn-accent" disabled>
+          ⚡ Dịch ngay khung hình này
+        </button>
+        <label class="toggle-label">
+          <input type="checkbox" id="chkAutoScan" checked />
+          <span>Tự động dịch (3s)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Khu vực Giọng nói trực tiếp -->
+    <section id="voiceSection" class="card voice-card hidden">
+      <div class="voice-visualizer">
+        <div id="micCircle" class="mic-circle">🎙️</div>
+        <p id="voiceStatus">Nhấn nút bên dưới để bắt đầu nghe Tiếng Anh</p>
+      </div>
+      <div class="controls-row">
+        <button id="btnToggleVoice" class="btn btn-primary">
+          🎙️ Bắt đầu nghe &amp; dịch giọng nói
+        </button>
+      </div>
+    </section>
+
+    <!-- Kết quả dịch trực tiếp -->
+    <section class="card result-card">
+      <div class="result-header">
+        <h2>Kết quả dịch (Tiếng Việt)</h2>
+        <div class="result-actions">
+          <label class="toggle-label small">
+            <input type="checkbox" id="chkAutoSpeak" checked />
+            <span>🔊 Tự đọc</span>
+          </label>
+          <button id="btnSpeakNow" class="icon-btn small" title="Đọc lại bản dịch">🔊</button>
+          <button id="btnClear" class="icon-btn small" title="Xóa lịch sử">🗑️</button>
+        </div>
+      </div>
+
+      <div class="translation-box">
+        <div class="lang-block">
+          <span class="lang-tag en">Tiếng Anh (Gốc)</span>
+          <p id="sourceText" class="text-output muted">Chưa có nội dung...</p>
+        </div>
+        <div class="divider"></div>
+        <div class="lang-block">
+          <span class="lang-tag vi">Tiếng Việt (Dịch)</span>
+          <p id="translatedText" class="text-output highlight">Bản dịch sẽ hiển thị ở đây...</p>
+        </div>
+      </div>
+
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </div>
+
+  <!-- Modal Cài đặt -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ Cài đặt</h3>
+        <button id="btnCloseSettings" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="form-group">
+          <span>Gemini API Key (Khuyên dùng - Dịch &amp; OCR siêu nhanh)</span>
+          <input type="password" id="inputApiKey" placeholder="AIzaSy..." />
+          <small>Để trống sẽ dùng OCR (Tesseract) + dịch miễn phí (MyMemory).</small>
+        </label>
+        <label class="form-group">
+          <span>Tốc độ đọc giọng nói Tiếng Việt</span>
+          <input type="range" id="inputSpeechRate" min="0.7" max="1.5" step="0.1" value="1.1" />
+        </label>
+        <label class="form-group">
+          <span>Chu kỳ tự động quét màn hình (giây)</span>
+          <input type="number" id="inputInterval" min="2" max="15" value="3" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSaveSettings" class="btn btn-primary">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
