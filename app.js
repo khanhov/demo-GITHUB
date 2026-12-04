@@ -233,7 +233,12 @@ async function translateImageWithGemini(base64Image) {
       {
         parts: [
           {
-            text: 'Đọc toàn bộ văn bản Tiếng Anh chính trên ảnh màn hình này và dịch sang Tiếng Việt tự nhiên, ngắn gọn. Trả về JSON dạng {"en": "...", "vi": "..."}. Nếu không có chữ tiếng Anh, trả về {"en": "", "vi": ""}.',
+            text: `Bạn là biên dịch viên truyện tranh (manga/comic/manhwa) chuyên nghiệp từ Tiếng Anh sang Tiếng Việt.
+Nhiệm vụ:
+1. CHỈ nhận dạng lời thoại của các nhân vật trong bóng thoại (speech bubbles), bóng suy nghĩ và khung dẫn chuyện (narration boxes).
+2. BỎ QUA hoàn toàn: giao diện điện thoại, thanh trạng thái, logo, watermark, số trang, tên web, quảng cáo hoặc chữ nền không phải lời thoại.
+3. Dịch sang Tiếng Việt thật tự nhiên, có hồn, đúng ngữ cảnh và sắc thái cảm xúc của nhân vật (không dịch word-by-word khô khan). Giữ đúng thứ tự đọc.
+4. Trả về JSON dạng {"en": "lời thoại gốc", "vi": "bản dịch tiếng Việt"}. Nếu khung hình không có lời thoại nhân vật, trả về {"en": "", "vi": ""}.`,
           },
           {
             inline_data: { mime_type: 'image/jpeg', data: base64Image },
@@ -268,7 +273,7 @@ async function translateText(text) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `Dịch câu tiếng Anh sau sang tiếng Việt tự nhiên, chỉ trả về bản dịch:\n${text}` }] }],
+        contents: [{ parts: [{ text: `Bạn là biên dịch viên truyện tranh chuyên nghiệp. Hãy dịch lời thoại tiếng Anh sau sang tiếng Việt thật tự nhiên, đúng sắc thái nhân vật, chỉ trả về bản dịch:\n${text}` }] }],
       }),
     });
     const data = await res.json();
